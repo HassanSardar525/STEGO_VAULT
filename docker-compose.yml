@@ -1,0 +1,22 @@
+services:
+  stegovault:
+    build: .
+    image: stegovault:latest
+    container_name: stegovault
+    ports:
+      - "5000:5000"
+    volumes:
+      - keys_data:/app/data
+    environment:
+      KEYS_FILE: /app/data/keys.json
+      FRONTEND_DIR: /app/frontend
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:5000/api/health').status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  keys_data:

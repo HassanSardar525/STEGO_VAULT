@@ -1,0 +1,11 @@
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+backend/.venv
+backend/keys.json
+backend/out.png
+.env
+.git
+.gitignore
+*.md
+node_modules

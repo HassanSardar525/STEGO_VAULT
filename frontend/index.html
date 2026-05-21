@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>StegoVault</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { background: #0f172a; color: #e2e8f0; }
+  .accent { color: #1A73E8; }
+  .btn-accent { background: #1A73E8; }
+  .btn-accent:hover:not(:disabled) { background: #1557b0; }
+</style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-6">
+  <div class="max-w-xl w-full text-center">
+    <h1 class="text-5xl font-bold mb-3">Stego<span class="accent">Vault</span></h1>
+    <p class="text-slate-400 mb-10">
+      Encrypt a secret message, hide it inside an image, share a single-use token.
+    </p>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <a href="encrypt.html"
+         class="btn-accent text-white font-semibold py-4 rounded-xl shadow-lg transition">
+        🔒 Encrypt
+      </a>
+      <a href="decrypt.html"
+         class="bg-slate-800 hover:bg-slate-700 text-white font-semibold py-4 rounded-xl shadow-lg border border-slate-700 transition">
+        🔓 Decrypt
+      </a>
+    </div>
+    <p class="text-xs text-slate-500 mt-10">
+      Phase 6 • AES-256 + LSB steganography + HMAC tamper detection
+    </p>
+  </div>
+</body>
+</html>

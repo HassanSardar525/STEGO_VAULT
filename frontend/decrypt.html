@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Decrypt — StegoVault</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { background: #0f172a; color: #e2e8f0; }
+  .accent { color: #1A73E8; }
+  .btn-accent { background: #1A73E8; }
+  .btn-accent:hover:not(:disabled) { background: #1557b0; }
+  .btn-accent:disabled { opacity: 0.6; cursor: not-allowed; }
+  .dropzone.drag { border-color: #1A73E8; background: rgba(26,115,232,0.08); }
+</style>
+</head>
+<body class="min-h-screen p-6">
+<div class="max-w-2xl mx-auto">
+  <nav class="flex items-center justify-between mb-8">
+    <a href="index.html" class="text-2xl font-bold">Stego<span class="accent">Vault</span></a>
+    <a href="encrypt.html" class="text-sm text-slate-400 hover:text-white">← Encrypt</a>
+  </nav>
+
+  <h1 class="text-3xl font-bold mb-2">🔓 Decrypt a message</h1>
+  <p class="text-slate-400 mb-6">Upload the stego image and paste the token to reveal the secret.</p>
+
+  <form id="form" class="space-y-5">
+    <div>
+      <label class="block text-sm font-medium mb-2">Stego image</label>
+      <label id="dropzone"
+             class="dropzone block border-2 border-dashed border-slate-600 rounded-xl p-8 text-center cursor-pointer transition hover:border-slate-400">
+        <input id="file" type="file" accept="image/png,image/*" class="hidden" />
+        <div id="dropPrompt">
+          <p class="text-slate-300">Drag &amp; drop or <span class="accent">click to upload</span></p>
+        </div>
+        <img id="preview" class="hidden mx-auto max-h-56 rounded-lg" />
+        <p id="filename" class="hidden mt-2 text-xs text-slate-400"></p>
+      </label>
+    </div>
+
+    <div>
+      <label class="block text-sm font-medium mb-2">Token</label>
+      <input id="token" required
+        class="w-full bg-slate-800 border border-slate-700 rounded-xl p-3 font-mono text-sm focus:outline-none focus:border-blue-500"
+        placeholder="paste single-use token here" />
+    </div>
+
+    <button id="submit" type="submit"
+      class="btn-accent w-full text-white font-semibold py-3 rounded-xl shadow-lg transition flex items-center justify-center gap-2">
+      <span id="btnLabel">Decrypt</span>
+      <svg id="spinner" class="hidden animate-spin h-5 w-5" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none" opacity="0.25"/>
+        <path d="M4 12a8 8 0 018-8" stroke="currentColor" stroke-width="4" fill="none"/>
+      </svg>
+    </button>
+  </form>
+
+  <div id="error" class="hidden mt-4 p-4 bg-red-900/40 border border-red-700 rounded-xl text-red-200"></div>
+
+  <div id="warning" class="hidden mt-6 p-4 bg-yellow-900/40 border border-yellow-600 rounded-xl text-yellow-100">
+    ⚠️ <strong>Warning:</strong> Image appears to have been modified. Showing decrypted message anyway.
+  </div>
+
+  <div id="verified" class="hidden mt-6 p-4 bg-emerald-900/30 border border-emerald-700 rounded-xl text-emerald-200">
+    ✓ Image integrity verified.
+  </div>
+
+  <div id="result" class="hidden mt-4 p-5 bg-slate-800/70 border border-slate-700 rounded-xl">
+    <h2 class="text-sm text-slate-400 mb-2">Decrypted message:</h2>
+    <p id="message" class="text-lg whitespace-pre-wrap break-words"></p>
+  </div>
+</div>
+
+<script>
+const API = (location.protocol === "file:") ? "http://localhost:5000/api" : "/api";
+const fileInput = document.getElementById("file");
+const dropzone = document.getElementById("dropzone");
+const preview = document.getElementById("preview");
+const dropPrompt = document.getElementById("dropPrompt");
+const filenameEl = document.getElementById("filename");
+const form = document.getElementById("form");
+const submitBtn = document.getElementById("submit");
+const btnLabel = document.getElementById("btnLabel");
+const spinner = document.getElementById("spinner");
+const errorBox = document.getElementById("error");
+const warningBox = document.getElementById("warning");
+const verifiedBox = document.getElementById("verified");
+const resultBox = document.getElementById("result");
+const messageEl = document.getElementById("message");
+
+function setFile(f) {
+  if (!f) return;
+  fileInput.files = (() => { const dt = new DataTransfer(); dt.items.add(f); return dt.files; })();
+  preview.src = URL.createObjectURL(f);
+  preview.classList.remove("hidden");
+  filenameEl.textContent = f.name;
+  filenameEl.classList.remove("hidden");
+  dropPrompt.classList.add("hidden");
+}
+
+fileInput.addEventListener("change", e => setFile(e.target.files[0]));
+
+["dragenter","dragover"].forEach(ev =>
+  dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.add("drag"); }));
+["dragleave","drop"].forEach(ev =>
+  dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.remove("drag"); }));
+dropzone.addEventListener("drop", e => {
+  if (e.dataTransfer.files.length) setFile(e.dataTransfer.files[0]);
+});
+
+function setLoading(loading) {
+  submitBtn.disabled = loading;
+  spinner.classList.toggle("hidden", !loading);
+  btnLabel.textContent = loading ? "Working…" : "Decrypt";
+}
+
+function showError(msg) {
+  errorBox.textContent = msg;
+  errorBox.classList.remove("hidden");
+}
+
+function hideAll() {
+  [errorBox, warningBox, verifiedBox, resultBox].forEach(el => el.classList.add("hidden"));
+}
+
+form.addEventListener("submit", async e => {
+  e.preventDefault();
+  hideAll();
+
+  const file = fileInput.files[0];
+  const token = document.getElementById("token").value.trim();
+  if (!file) return showError("Please choose an image.");
+  if (!token) return showError("Please enter a token.");
+
+  const fd = new FormData();
+  fd.append("image", file);
+  fd.append("token", token);
+
+  setLoading(true);
+  try {
+    const res = await fetch(`${API}/decrypt`, { method: "POST", body: fd });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Decryption failed");
+
+    messageEl.textContent = data.message;
+    resultBox.classList.remove("hidden");
+    (data.tamper_warning ? warningBox : verifiedBox).classList.remove("hidden");
+    resultBox.scrollIntoView({ behavior: "smooth" });
+  } catch (err) {
+    showError(err.message);
+  } finally {
+    setLoading(false);
+  }
+});
+</script>
+</body>
+</html>
